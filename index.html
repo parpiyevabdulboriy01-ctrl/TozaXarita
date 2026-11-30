@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>TozaXarita — chiqindi punktlarini ko‘cha bo‘yicha toping</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#14213d;--sign:#1747a6;--ground:#eef1f5;--white:#fff;--muted:#56627a;--line:#d5dbe6;
+  --recycle:#0b7a53;--bin:#b86e00;--mine:#7a3fc0;--here:#c81e3a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--ground);line-height:1.45}
+.app{display:grid;grid-template-columns:420px 1fr;height:100vh;height:100dvh}
+.panel{display:flex;flex-direction:column;min-height:0;background:var(--white);border-right:1px solid var(--line)}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:#dde3ea}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+
+/* Ko'cha belgisi uslubidagi qidiruv: sahifaning asosiy elementi */
+.plate{margin:12px;padding:5px;background:var(--sign);border-radius:14px;color:var(--white)}
+.plate-in{border:2px solid var(--white);border-radius:10px;padding:12px}
+.brand{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.brand h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.brand span{font-size:13px;opacity:.85}
+.search{display:flex;gap:6px;margin-top:10px}
+.search input{flex:1;min-width:0;border:0;border-radius:8px;padding:11px 12px;color:var(--ink);background:var(--white);font-size:16px}
+.search button{border:0;border-radius:8px;background:var(--ink);color:var(--white);padding:0 16px;font-weight:600}
+.tools{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+.tools button{background:none;border:0;padding:2px 0;color:var(--white);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+#status{margin:0 14px;font-size:14px;color:var(--muted)}
+#status:empty{display:none}
+#matches{margin:6px 12px 0;padding:0;list-style:none;max-height:180px;overflow:auto}
+#matches button{width:100%;text-align:left;background:var(--ground);border:0;border-radius:8px;padding:9px 11px;margin-bottom:4px;font-size:14px}
+
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:11px 4px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--sign)}
+.view{flex:1;min-height:0;overflow:auto;padding:12px}
+.view[hidden]{display:none}
+h2{font-size:17px;margin:4px 0 8px}
+p{margin:6px 0}
+.note{font-size:13px;color:var(--muted)}
+
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.filters button,.pick button{border:1px solid var(--line);background:var(--white);border-radius:99px;padding:7px 12px;font-size:14px}
+.filters button[aria-pressed="true"],.pick button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--white)}
+
+.points{list-style:none;margin:0;padding:0}
+.points li{display:grid;grid-template-columns:14px 1fr auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--bin)}
+.dot.r{background:var(--recycle)}.dot.u{background:var(--mine);border-radius:3px}
+.points .name{background:none;border:0;padding:0;text-align:left;font-weight:600}
+.points .dist{font-weight:600;white-space:nowrap}
+.points .meta,.points .acts{grid-column:2/4;font-size:13px;color:var(--muted)}
+.acts{display:flex;gap:14px;flex-wrap:wrap}
+.acts a,.acts button{color:var(--sign);background:none;border:0;padding:0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+
+.btn{display:inline-block;border:1px solid var(--sign);border-radius:10px;padding:11px 14px;background:var(--white);color:var(--sign);font-weight:600;text-decoration:none;text-align:center}
+.btn.solid{background:var(--sign);color:var(--white)}
+.block{display:block;width:100%;margin:8px 0}
+.section{padding:12px 0;border-bottom:1px solid var(--line)}
+.field{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--white)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.next{background:#e7effd;border-radius:12px;padding:14px;margin:10px 0}
+.next b{display:block;font-size:24px;font-weight:800}
+
+.guide{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.guide button{border:1px solid var(--line);border-radius:8px;background:var(--white);padding:8px 11px;font-size:14px}
+.answer{border-left:5px solid var(--recycle);background:var(--ground);border-radius:6px;padding:10px 12px;margin-top:10px}
+
+.legend{position:absolute;left:10px;bottom:22px;z-index:500;background:var(--white);border-radius:10px;padding:8px 11px;font-size:13px;display:grid;gap:3px;border:1px solid var(--line)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:600;background:var(--mine);color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;width:max-content;max-width:88%}
+.banner button{margin-left:10px;background:#fff;color:var(--ink);border:0;border-radius:6px;padding:4px 9px}
+.banner[hidden]{display:none}
+.popup strong{display:block;margin-bottom:3px}
+.popup form{display:grid;gap:6px;min-width:190px}
+.popup input[type=text]{border:1px solid var(--line);border-radius:6px;padding:7px}
+.popup .btn{padding:7px}
+
+@media (max-width:760px){
+  .app{display:flex;flex-direction:column;height:auto;min-height:100dvh}
+  .panel{display:contents}
+  .plate{order:1;margin:8px}
+  #status{order:2}#matches{order:3}
+  .mapwrap{order:4;height:46vh;height:46dvh;min-height:280px}
+  .tabs{order:5;margin-top:0;background:var(--white);position:sticky;top:0;z-index:700}
+  .view{order:6;background:var(--white);overflow:visible;padding:12px 16px 32px}
+  .legend{font-size:11px;padding:6px 8px;bottom:18px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel">
+    <header class="plate"><div class="plate-in">
+      <div class="brand"><h1>TozaXarita</h1><span>prototip</span></div>
+      <form class="search" id="searchForm" role="search">
+        <input id="q" type="search" placeholder="Ko‘cha nomini yozing" aria-label="Ko‘cha nomi" autocomplete="off">
+        <button type="submit">Topish</button>
+      </form>
+      <div class="tools">
+        <button type="button" id="locate">Mening joylashuvim</button>
+        <button type="button" id="addPoint">Yangi punkt qo‘shish</button>
+      </div>
+    </div></header>
+    <p id="status" role="status"></p>
+    <ul id="matches"></ul>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="places" aria-selected="true">Punktlar</button>
+      <button role="tab" data-view="truck" aria-selected="false">Mashina</button>
+      <button role="tab" data-view="sort" aria-selected="false">Saralash</button>
+    </nav>
+
+    <section class="view" id="places">
+      <div class="filters" id="filters"></div>
+      <h2 id="listTitle"></h2>
+      <p class="note" id="filterNote"></p>
+      <ul class="points" id="list"></ul>
+      <a class="btn block" id="yandexSearch" target="_blank" rel="noopener">Shu atrofda Yandex xaritadan ham qidirish</a>
+      <p class="note" id="source"></p>
+    </section>
+
+    <section class="view" id="truck" hidden>
+      <div class="section">
+        <h2>Mashina qayerda va qaysi kuni keladi?</h2>
+        <p>Toshkentda mashinalar harakati va olib ketish kunlari Maxsustransning monitoring saytida ko‘riladi.</p>
+        <a class="btn solid block" id="official" target="_blank" rel="noopener">Tanlangan joyni rasmiy xaritada ochish</a>
+        <p class="note">Bu tashqi sayt (tozapoytaxt.uz). TozaXarita uning maʼlumotini o‘ziga ko‘chirmaydi. Boshqa viloyatlar uchun emas.</p>
+      </div>
+      <div class="section">
+        <h2>O‘z kunlaringizni saqlang</h2>
+        <p>Rasmiy saytdan yoki mahallangizdan bilgan kun va vaqtni kiriting. Keyingi safar qachonligini ko‘rsatamiz.</p>
+        <div class="pick" id="days"></div>
+        <label>Taxminiy vaqt<input class="field" type="time" id="time"></label>
+        <button class="btn solid block" id="saveDays" type="button">Kunlarni saqlash</button>
+        <div id="next" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="view" id="sort" hidden>
+      <h2>Buyumni qanday topshirish kerak?</h2>
+      <input class="field" id="itemQ" type="search" placeholder="Masalan: shisha, batareya, quti" aria-label="Buyum nomi">
+      <div class="guide" id="items"></div>
+      <div id="answer" aria-live="polite"></div>
+      <p class="note">Ko‘rsatmalar umumiy. Qabul shartlari joyga qarab farq qiladi.</p>
+    </section>
+  </div>
+
+  <main class="mapwrap">
+    <div id="map" aria-label="Xarita"></div>
+    <div class="banner" id="banner" hidden>Punkt joyini xaritada bosing<button type="button" id="cancelAdd">Bekor qilish</button></div>
+    <div class="banner" id="fileNote" hidden>Sahifa fayldan ochilgan, shuning uchun xarita foni ko‘rsatilmaydi. Kompyuterda <b>ochish.bat</b> faylini ishga tushiring yoki saytning internet havolasini oching.</div>
+    <div class="legend">
+      <div><i style="background:var(--recycle)"></i>Qabul punkti</div>
+      <div><i style="background:var(--bin)"></i>Chiqindi konteyneri</div>
+      <div><i style="background:var(--mine)"></i>Siz qo‘shgan</div>
+      <div><i style="background:var(--here)"></i>Tanlangan joy</div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SNAPSHOT = "30.11.2026";
+// har bir yozuv: [lat, lon, tur(r=qabul, b=konteyner), nom, materiallar[], manzil, ish vaqti]
+const OSM = [[41.286476,69.21208,"b","",[],"",""],[41.28422,69.211063,"b","",[],"",""],[41.285809,69.208024,"b","",[],"",""],[41.288859,69.210193,"b","",[],"",""],[41.247954,69.30986,"b","",[],"",""],[41.250012,69.297283,"b","",[],"",""],[41.250923,69.305165,"b","",[],"",""],[41.24794,69.29979,"b","",[],"",""],[41.249457,69.30391,"b","",[],"",""],[41.222444,69.210079,"b","",[],"",""],[41.269764,69.255972,"b","",[],"",""],[41.285399,69.217118,"b","",[],"",""],[41.27643,69.193101,"b","",[],"",""],[41.340407,69.337634,"b","",[],"",""],[41.343793,69.339514,"b","",[],"",""],[41.28146,69.169214,"b","",[],"",""],[41.283581,69.167438,"b","",[],"",""],[41.280367,69.16607,"b","",[],"",""],[41.286987,69.1975,"b","",[],"",""],[41.335659,69.172461,"b","",[],"",""],[41.290726,69.280925,"b","",[],"",""],[41.287233,69.270117,"b","",[],"",""],[41.288905,69.272187,"b","",[],"",""],[41.288755,69.275077,"b","",[],"",""],[41.298932,69.265822,"b","",[],"",""],[41.292065,69.276774,"b","",[],"",""],[41.292181,69.276716,"b","",[],"",""],[41.103069,69.051027,"r","ВторЧерМет",["scrap_metal"],"",""],[41.317572,69.233579,"b","",[],"",""],[41.290501,69.202182,"b","",[],"",""],[40.213556,69.212051,"r","",[],"",""],[41.287633,69.220044,"b","",[],"",""],[41.310553,69.325929,"b","",[],"",""],[41.276817,69.175172,"b","",[],"",""],[41.290189,69.25786,"b","",[],"",""],[41.290046,69.257311,"b","",[],"",""],[41.360538,69.276151,"b","",[],"",""],[41.363567,69.274483,"b","",[],"",""],[41.328371,69.335876,"b","",[],"",""],[41.327111,69.337591,"b","",[],"",""],[41.328204,69.339607,"b","",[],"",""],[42.448772,59.617364,"b","",[],"",""],[42.439872,59.630698,"b","",[],"",""],[42.461606,59.620159,"b","",[],"",""],[41.352274,69.243798,"r","Пункт приема АО «Узвторцветмет»",["car_batteries","scrap_metal"],"",""],[41.313222,69.288635,"b","",[],"",""],[39.742496,64.181513,"b","",[],"",""],[42.442713,59.638947,"b","",[],"",""],[42.447146,59.634818,"b","",[],"",""],[42.443346,59.628956,"b","",[],"",""],[42.439844,59.633093,"b","",[],"",""],[42.438784,59.639528,"b","",[],"",""],[42.437049,59.637211,"b","",[],"",""],[41.309086,69.307316,"b","",[],"",""],[41.307684,69.308797,"b","",[],"",""],[41.307529,69.304558,"b","",[],"",""],[41.309081,69.309659,"b","",[],"",""],[41.296427,69.360885,"b","",[],"",""],[41.283242,69.181139,"b","",[],"",""],[41.247243,69.297566,"b","",[],"",""],[40.108611,67.868156,"b","",[],"",""],[41.353892,69.236582,"b","",[],"",""],[41.373216,69.294106,"b","",[],"",""],[41.319636,69.2366,"b","",[],"",""],[41.349219,69.352385,"b","",[],"",""],[41.283778,69.171838,"b","",[],"",""],[41.281174,69.183801,"b","",[],"",""],[41.289828,69.20564,"b","",[],"",""],[41.334643,69.323406,"b","",[],"",""],[41.292351,69.249767,"b","",[],"",""],[41.288406,69.342943,"b","",[],"",""],[41.340195,69.387816,"b","",[],"",""],[41.296771,69.357096,"b","",[],"",""],[41.299673,69.356435,"b","",[],"",""],[41.297574,69.355666,"b","",[],"",""],[41.319351,69.302656,"b","",[],"",""],[41.318682,69.298542,"b","",[],"",""],[41.294154,69.197529,"b","",[],"",""],[41.292422,69.331413,"b","",[],"",""],[41.285759,69.343272,"b","",[],"",""],[41.287229,69.340438,"b","",[],"",""],[41.378877,69.302723,"b","",[],"",""],[41.294032,69.359509,"b","",[],"",""],[41.310617,69.244814,"b","",[],"",""],[41.29865,69.290645,"b","",[],"",""],[41.270563,69.262446,"b","",[],"",""],[42.447217,59.614359,"b","",[],"",""],[42.442956,59.624912,"b","",[],"19 Б",""],[41.285735,69.343255,"b","",[],"",""],[41.569526,60.611227,"b","Мусорка",[],"",""],[41.327711,69.263229,"b","",[],"",""],[41.331209,69.329151,"b","",[],"",""],[41.294232,69.222818,"b","",[],"",""],[41.314027,69.335437,"b","",[],"",""],[41.280703,69.360072,"b","",[],"",""],[41.319018,69.234353,"b","",[],"",""],[41.228696,69.327801,"r","ООО НПП ISTAL",[],"",""],[41.367232,69.302301,"b","",[],"",""],[41.297563,69.267828,"b","",[],"",""],[41.315254,69.286381,"b","",[],"",""],[41.317944,69.287304,"b","",[],"",""],[41.354186,69.379108,"b","",[],"",""],[41.357152,69.38306,"b","",[],"",""],[41.363788,69.395351,"b","",[],"",""],[42.456001,59.609659,"b","",[],"",""],[41.311163,69.289288,"b","",[],"",""],[41.308484,69.289897,"b","",[],"",""],[41.312409,69.29379,"b","",[],"",""],[41.308759,69.292318,"b","",[],"",""],[41.34733,69.386346,"b","",[],"",""],[41.28214,69.346528,"b","",[],"",""],[41.291141,69.217815,"b","",[],"",""],[42.451176,59.626413,"b","",[],"",""],[42.442078,59.634861,"b","",[],"",""],[41.257189,69.344087,"b","",[],"",""],[41.10574,69.060727,"b","",[],"",""],[40.09824,65.377813,"b","",[],"",""],[40.095292,65.373399,"b","",[],"",""],[40.09597,65.373225,"b","",[],"",""],[41.119693,69.071555,"r","",[],"",""],[40.096616,65.383293,"b","",[],"",""],[40.662411,70.853262,"b","",[],"",""],[42.461339,59.654801,"b","",[],"",""],[41.269288,69.324532,"b","",[],"",""],[42.445982,59.62845,"b","",[],"",""],[41.217849,69.211251,"b","",[],"",""],[40.095794,65.368722,"b","",[],"",""],[41.262078,69.149557,"r","",[],"",""],[41.261996,69.149516,"b","",[],"",""],[41.277371,69.219731,"b","",[],"",""],[41.277915,69.219797,"b","",[],"",""],[41.290471,69.208858,"b","",[],"",""],[41.291176,69.20417,"b","",[],"",""],[42.437908,59.631458,"b","",[],"",""],[40.096158,65.37967,"b","",[],"",""],[40.097228,65.379279,"b","",[],"",""],[41.372121,69.312238,"b","",[],"",""],[41.281748,69.225148,"b","",[],"",""],[41.283609,69.220641,"b","",[],"",""],[41.278842,69.223619,"b","",[],"",""],[41.275749,69.223855,"b","",[],"",""],[41.300362,69.287651,"b","",[],"",""],[41.33039,69.267868,"b","",[],"",""],[40.360779,71.781118,"b","",[],"",""],[41.200095,69.221197,"b","",[],"",""],[41.32981,69.26304,"b","",[],"",""],[41.273166,69.212989,"b","",[],"",""],[41.274453,69.213955,"b","",[],"",""],[41.330523,69.348115,"b","",[],"",""],[39.744461,64.561815,"r","оникс техналадка сервис",[],"",""],[37.23216,67.296427,"b","",[],"",""],[37.232979,67.295931,"b","",[],"",""],[37.229169,67.268737,"b","",[],"",""],[41.327725,69.33131,"b","",[],"",""],[41.242816,69.18988,"b","",[],"",""],[41.274437,69.177752,"b","",[],"",""],[41.295429,69.214159,"b","",[],"",""],[41.284434,69.230959,"b","",[],"",""],[41.282067,69.22327,"b","",[],"",""],[41.275838,69.22208,"b","",[],"",""],[41.123961,69.064016,"b","",[],"",""],[41.289444,69.184663,"b","",[],"",""],[39.679603,66.926483,"b","",[],"",""],[42.436621,59.637132,"b","",[],"",""],[41.280131,69.226332,"b","",[],"",""],[41.271268,69.212078,"b","",[],"",""],[41.305471,69.295098,"b","",[],"",""],[41.296984,69.206851,"b","",[],"",""],[42.453716,59.612164,"b","",[],"",""],[41.290623,69.193321,"b","",[],"",""],[41.306334,69.269113,"b","",[],"",""],[41.287771,69.188947,"b","",[],"",""],[41.315959,69.353361,"b","",[],"",""],[41.297399,69.2088,"b","",[],"",""],[41.289755,69.210914,"b","",[],"",""],[41.287034,69.176244,"b","",[],"",""],[41.286343,69.180948,"b","",[],"",""],[41.372934,69.300904,"b","",[],"",""],[41.284431,69.205907,"b","",[],"",""],[41.286786,69.20191,"b","",[],"",""],[41.282535,69.219368,"b","",[],"",""],[41.289597,69.174864,"b","",[],"",""],[41.338624,69.374917,"b","",[],"",""],[41.295205,69.264897,"b","",[],"",""],[41.289965,69.216934,"b","",[],"",""],[41.294559,69.215863,"b","",[],"",""],[41.295825,69.206107,"b","",[],"",""],[41.270257,69.23084,"b","",[],"",""],[41.290462,69.198841,"b","",[],"",""],[41.318781,69.356881,"b","",[],"",""],[41.272933,69.202146,"b","",[],"",""],[41.276992,69.178868,"b","",[],"",""],[41.246117,69.29963,"b","",[],"",""],[41.244774,69.299782,"b","",[],"",""],[41.293188,69.208646,"r","Антошкин Завод",[],"",""],[38.851304,65.789735,"b","",[],"",""],[38.850422,65.790917,"b","",[],"",""],[41.463194,69.551548,"b","",[],"",""],[41.283359,69.225497,"b","",[],"",""],[41.275773,69.215203,"b","",[],"",""],[41.270804,69.17813,"b","",[],"",""],[41.104359,69.046616,"b","",[],"",""],[41.271496,69.199853,"b","",[],"",""],[41.273079,69.197827,"b","",[],"",""],[41.261406,69.156034,"b","",[],"",""],[41.263988,69.225231,"b","",[],"",""],[41.304541,69.270183,"b","",[],"",""],[41.274481,69.191624,"b","",[],"",""],[41.283848,69.185253,"b","",[],"",""],[41.28649,69.195612,"b","",[],"",""],[41.269268,69.232456,"b","",[],"",""],[41.019406,70.084678,"b","",[],"",""],[41.28703,69.184798,"b","",[],"",""],[41.288903,69.191129,"b","",[],"",""],[41.279018,69.202377,"b","",[],"",""],[41.290443,69.173216,"b","",[],"",""],[41.361536,69.277788,"b","",[],"",""],[41.363644,69.282096,"b","",[],"",""],[41.36847,69.270961,"b","",[],"",""],[41.28966,69.193543,"b","",[],"",""],[41.291951,69.175593,"b","",[],"",""],[41.025996,70.081072,"b","Мусорка",[],"",""],[40.359506,71.841633,"b","",[],"",""],[40.362717,71.841393,"b","",[],"",""],[41.333845,69.352125,"b","",[],"",""],[41.32567,69.329122,"b","",[],"",""],[41.267743,69.2436,"b","",[],"",""],[41.23731,69.352267,"b","",[],"",""],[41.23001,69.212246,"b","",[],"",""],[41.278524,69.217898,"b","",[],"",""],[39.65254,66.972372,"b","",[],"",""],[39.652606,66.97544,"b","",[],"",""],[42.326246,59.576922,"b","",[],"",""],[42.446717,59.626427,"b","",[],"14 Б/5",""],[41.283606,69.220666,"r","",[],"",""],[41.319575,69.290153,"b","",[],"",""],[42.458214,59.607162,"b","",[],"",""],[41.365754,69.263676,"b","",[],"",""],[41.354043,69.27385,"b","",[],"",""],[41.31873,69.288515,"b","",[],"",""],[41.318725,69.288558,"b","",[],"",""],[41.291479,69.209311,"b","",[],"",""],[41.286767,69.224969,"b","",[],"",""],[41.360558,69.174712,"r","Пункт приёма металлолома",[],"",""],[41.296332,69.248167,"b","",[],"",""],[41.294242,69.245421,"b","",[],"",""],[41.247617,69.371425,"b","",[],"",""],[38.812463,65.796871,"r","Пахта титиш цехи",[],"",""],[41.279857,69.352112,"b","",[],"",""],[41.28199,69.200004,"b","",[],"",""],[41.318582,69.322765,"b","",[],"",""],[41.288218,69.199247,"b","",[],"",""],[41.319416,69.350989,"b","",[],"",""],[42.471312,59.650971,"b","",[],"",""],[41.336404,69.376753,"b","",[],"",""],[41.335901,69.374896,"b","",[],"",""],[41.285018,69.222192,"b","",[],"",""],[41.617347,70.042026,"b","",[],"",""],[41.300604,69.274408,"b","",[],"",""],[41.302628,69.270671,"b","",[],"",""],[41.251449,69.329004,"b","",[],"",""],[41.23056,69.208629,"b","",[],"",""],[41.299285,69.362299,"b","",[],"",""],[41.352386,69.259423,"r","",["paper","plastic_bottles"],"",""],[41.352439,69.259117,"r","",["scrap_metal"],"",""],[41.121972,69.072581,"b","",[],"",""],[41.120285,69.07143,"b","",[],"",""],[41.116784,69.069541,"b","",[],"",""],[41.1203,69.071392,"b","",[],"",""],[41.351662,69.301011,"b","",[],"",""],[41.217403,69.21853,"b","",[],"",""],[41.461237,69.546563,"b","",[],"",""],[41.485817,69.575343,"b","",[],"",""],[41.463998,69.549079,"b","",[],"",""],[41.462891,69.5543,"b","",[],"",""],[41.460088,69.550358,"b","",[],"",""],[41.487923,69.578335,"b","",[],"",""],[41.329216,69.175058,"b","",[],"",""],[42.44333,59.632392,"b","",[],"",""],[41.472012,69.590326,"r","Прием вторсырья",[],"",""],[41.292948,69.261066,"r","Прием вторсырья",[],"",""],[41.279408,69.221311,"b","",[],"",""],[39.661331,66.981037,"r","",[],"",""],[41.527046,70.022239,"b","",[],"",""],[39.740444,64.436978,"r","",[],"","24/7"],[41.272013,69.263463,"b","",[],"",""],[37.230691,67.29175,"b","",[],"",""],[41.370989,69.282444,"b","",[],"",""],[41.368032,69.283532,"b","",[],"",""],[42.458486,59.609318,"b","",[],"",""],[41.281255,69.178282,"b","",[],"",""],[41.329692,69.332077,"b","",[],"",""],[40.986441,70.060959,"b","",[],"",""],[39.761413,64.453908,"b","",[],"",""],[39.763952,64.452314,"b","",[],"",""],[42.444748,59.622998,"b","",[],"",""],[42.433038,59.611145,"b","",[],"",""],[41.269866,69.321407,"b","",[],"",""],[40.219888,69.165655,"b","",[],"",""],[37.228763,67.290777,"b","",[],"",""],[39.742106,64.420092,"b","",[],"",""],[41.374046,69.353921,"b","",[],"",""],[41.284715,69.200285,"b","",[],"",""],[41.284799,69.195869,"b","",[],"",""],[41.285139,69.199128,"b","",[],"",""],[41.377241,69.43087,"b","",[],"",""],[41.279051,69.220008,"b","",[],"",""],[41.307278,69.306875,"b","",[],"",""],[41.247936,69.29988,"r","",["batteries"],"",""],[37.229878,67.290019,"b","",[],"",""],[41.286621,69.353983,"b","",[],"",""],[41.333037,69.16524,"b","",[],"",""],[41.353705,69.288905,"b","",[],"",""],[41.283431,69.248966,"b","",[],"",""],[41.441547,69.553472,"b","",[],"",""],[41.340951,69.215297,"b","",[],"",""],[41.340462,69.216997,"b","",[],"",""],[41.33598,69.226617,"b","",[],"",""],[41.250871,69.329855,"b","",[],"",""],[42.442179,59.627723,"b","",[],"",""],[42.448903,59.630066,"b","",[],"",""],[42.445642,59.638106,"b","",[],"",""],[42.444858,59.640251,"b","",[],"",""],[42.444616,59.627068,"b","",[],"6 А/1",""],[42.925994,59.776411,"b","",[],"",""],[42.440517,59.641658,"b","",[],"",""],[42.455454,59.573869,"b","",[],"",""],[42.471159,59.615924,"b","",[],"",""],[42.33547,59.58677,"b","",[],"",""],[42.444194,59.64177,"b","",[],"",""],[42.447347,59.629911,"b","",[],"",""],[41.542747,60.627557,"b","",[],"",""],[42.833275,59.009807,"b","",[],"",""],[41.573525,64.224109,"b","",[],"",""],[41.572419,64.213214,"b","",[],"",""],[41.567921,64.216392,"b","",[],"",""],[41.565645,64.212684,"b","",[],"",""],[41.565317,64.20256,"b","",[],"",""],[42.44923,59.637852,"b","",[],"",""],[42.447123,59.625024,"b","",[],"",""],[42.449843,59.612768,"b","",[],"",""],[42.446067,59.614686,"b","",[],"",""],[41.360021,69.291871,"b","",[],"",""],[37.205661,67.269667,"b","",[],"",""],[42.462415,59.60578,"b","",[],"",""],[41.353099,69.274175,"b","",[],"",""],[41.185239,69.789493,"b","",[],"",""],[41.180213,69.794292,"b","",[],"",""],[42.450894,59.623106,"b","",[],"",""],[41.303119,69.273959,"b","Next page",[],"","Mo-Sa 09:00-18:00"],[41.281338,69.308227,"b","",[],"",""],[40.817548,69.952458,"b","",[],"",""],[41.212291,69.197152,"b","",[],"",""],[41.210971,69.193814,"b","",[],"",""],[41.211899,69.19992,"b","",[],"",""],[41.21034,69.199043,"b","",[],"",""],[41.2144,69.196613,"b","",[],"",""],[41.319576,69.300855,"b","",[],"",""],[41.322786,69.261307,"b","",[],"",""],[41.351033,69.386038,"b","",[],"",""],[42.442412,59.627486,"r","",[],"",""],[42.363539,59.626883,"b","",[],"",""],[41.159913,69.040443,"b","",[],"",""],[38.366995,68.000773,"b","",[],"",""],[38.367413,67.998911,"b","",[],"",""],[38.369736,68.000211,"b","",[],"",""],[41.288609,69.191366,"b","",[],"",""],[41.352901,69.383614,"b","",[],"",""],[41.332103,69.243108,"b","",[],"",""],[38.366586,67.999528,"b","",[],"",""],[41.312186,69.301991,"b","",[],"",""],[41.844792,60.917233,"b","",[],"",""],[41.281344,69.31186,"b","",[],"",""],[42.470365,59.660342,"b","",[],"",""],[41.244753,69.303368,"b","",[],"",""],[41.379561,69.295269,"b","",[],"",""],[41.354385,69.334786,"b","",[],"",""],[42.467789,59.60263,"b","",[],"",""],[41.004593,71.596518,"b","",[],"",""],[41.006579,71.598065,"b","",[],"",""],[41.607864,69.916938,"b","",[],"",""],[40.544293,70.923793,"b","",[],"",""],[40.542892,70.92285,"b","",[],"",""],[40.547104,70.925903,"b","",[],"",""],[40.548012,70.923746,"b","",[],"",""],[41.332667,69.410003,"b","",[],"",""],[40.53313,70.945995,"b","",[],"",""],[42.458727,59.622515,"b","",[],"",""],[42.409687,59.633032,"r","Makulatura",[],"",""],[41.330778,69.329005,"b","",[],"",""],[40.485625,68.78291,"b","",[],"",""],[40.486253,68.772059,"b","",[],"",""],[40.486114,68.774232,"b","",[],"",""],[40.48067,68.773806,"b","",[],"",""],[40.487944,68.783904,"b","",[],"6",""],[40.490003,68.78887,"b","",[],"7",""],[40.513978,68.77931,"b","",[],"",""],[42.464776,59.605151,"b","",[],"",""],[42.464779,59.605168,"b","",[],"",""],[42.497035,59.610585,"b","",[],"",""],[41.284018,69.311691,"b","",[],"",""],[41.28171,69.311041,"b","",[],"",""],[41.282209,69.312455,"b","",[],"",""],[41.279732,69.257365,"b","",[],"",""],[40.99913,71.649002,"b","",[],"",""],[42.473275,59.616815,"b","",[],"",""],[41.28956,69.225904,"b","",[],"",""],[39.748245,64.441648,"b","",[],"",""],[39.659784,66.959417,"b","",[],"",""],[41.311065,69.331024,"b","",[],"",""],[39.642579,66.960306,"b","",[],"",""],[41.326665,69.27513,"b","",[],"",""],[41.286267,69.228139,"b","",[],"",""],[41.595926,70.066885,"b","",[],"",""],[42.465472,59.604861,"b","",[],"",""],[39.778843,64.437129,"b","",[],"",""],[41.568162,69.771116,"b","",[],"",""],[41.264232,69.199418,"b","",[],"",""],[41.359282,69.36755,"b","",[],"",""],[41.287129,69.22228,"b","",[],"",""],[42.461171,59.602782,"b","",[],"",""],[41.283322,69.22793,"b","",[],"",""],[41.120437,70.098695,"b","",[],"",""],[41.236637,69.196524,"b","",[],"",""],[41.224717,69.203623,"b","",[],"",""],[41.224635,69.201035,"b","",[],"",""],[41.361874,69.388399,"b","",[],"",""],[41.348364,69.345408,"b","",[],"",""],[41.283426,69.216549,"b","",[],"",""],[41.35297,69.285427,"b","",[],"",""],[41.35716,69.238801,"b","",[],"",""],[41.244667,69.292493,"b","",[],"",""],[41.466864,69.580248,"r","",["paper","plastic"],"",""],[41.459615,69.573741,"r","",["paper","plastic"],"",""],[41.465499,69.578969,"r","",["paper","plastic"],"",""],[41.468342,69.581711,"r","",["paper","plastic"],"",""],[41.267756,69.202651,"b","",[],"",""],[41.358774,69.23205,"b","",[],"",""],[41.366696,69.200035,"b","",[],"",""],[41.224932,69.218008,"b","",[],"",""],[41.219767,69.221174,"b","",[],"",""],[41.267774,69.248808,"b","",[],"",""],[41.271762,69.147576,"b","",[],"",""],[41.287053,69.242118,"b","",[],"",""],[41.317637,69.31824,"b","",[],"",""],[41.344005,69.229366,"r","",["waste"],"",""],[41.361583,69.212851,"b","",[],"",""],[41.295829,69.351101,"b","",[],"",""],[41.281077,69.356887,"b","",[],"",""],[41.288134,69.352182,"b","",[],"",""],[41.288045,69.354967,"b","",[],"",""],[41.277531,69.302699,"b","",[],"",""],[41.282525,69.203857,"b","",[],"",""],[41.320549,69.279001,"b","",[],"",""],[41.319057,69.275288,"b","",[],"",""],[41.329116,69.224031,"b","",[],"",""],[41.354029,69.231792,"r","",[],"",""],[41.31375,69.327333,"b","",[],"",""],[41.308284,69.327975,"b","",[],"",""],[41.328804,69.249883,"b","",[],"",""],[41.219543,69.199407,"b","",[],"",""],[41.207143,69.19215,"b","",[],"",""],[41.209086,69.190136,"b","",[],"",""],[41.219887,69.190853,"b","",[],"",""],[41.226666,69.202144,"b","",[],"",""],[41.208755,69.194257,"b","",[],"",""],[41.210668,69.195727,"b","",[],"",""],[41.348822,69.348492,"b","",[],"",""],[41.351678,69.347025,"b","",[],"",""],[41.266694,69.149091,"b","",[],"",""],[41.287965,69.223435,"b","",[],"",""],[41.273317,69.188381,"b","",[],"",""],[41.321356,69.301072,"b","",[],"",""],[41.239852,69.333052,"b","",[],"",""],[41.364376,69.275623,"b","",[],"",""],[42.462893,59.586449,"r","",[],"",""],[42.46543,59.58591,"r","",[],"",""],[42.466177,59.603324,"r","",[],"",""],[41.280609,69.246854,"b","",[],"",""],[41.28007,69.175964,"b","",[],"",""],[41.288305,69.339074,"b","",[],"",""],[39.997591,68.010479,"b","",[],"",""],[41.296732,69.28763,"b","",[],"",""],[41.283153,69.200749,"b","",[],"",""],[41.285847,69.213938,"b","",[],"",""],[41.289039,69.17141,"b","",[],"",""],[41.274797,69.195732,"b","",[],"",""],[41.377438,69.304812,"b","",[],"",""],[41.250028,69.32433,"b","",[],"",""],[41.293307,69.226484,"b","",[],"",""],[41.292727,69.201127,"b","",[],"",""],[41.288192,69.205023,"b","",[],"",""],[41.285847,69.231821,"b","",[],"",""],[41.51959,69.635407,"b","",[],"",""],[39.748515,64.415402,"r","Пункт приема",[],"",""],[41.318255,69.279511,"b","",[],"",""],[40.514468,68.782681,"b","",[],"",""],[41.297473,69.189664,"b","",[],"",""],[41.315482,69.292598,"b","",[],"",""],[41.640215,69.939282,"b","Мусорка",[],"",""],[41.282096,69.247916,"b","",[],"",""],[41.276316,69.256402,"b","",[],"",""],[41.33334,69.328825,"b","",[],"",""],[40.22317,69.265722,"b","",[],"",""],[41.320874,69.275222,"b","",[],"",""],[41.248459,69.307408,"r","",["cans","clothes","glass","glass_bottles","paper","plastic"],"",""],[41.309099,69.307257,"b","",[],"",""],[42.454318,59.635281,"r","Самомойка",[],"","Mo-Su,PH 08:30-10:00+"],[42.37737,59.645387,"r","",[],"",""],[42.425384,59.674484,"r","",[],"",""],[41.113735,69.053874,"r","",["cardboard","paper","plastic","plastic_bottles","plastic_packaging"],"",""],[41.36868,69.195912,"b","",[],"",""],[41.372898,69.267138,"r","",[],"",""],[41.305012,69.272864,"b","",[],"",""],[41.263413,69.209886,"b","",[],"",""],[41.336253,69.181535,"r","",[],"",""],[41.339541,69.172968,"b","",[],"",""],[41.338441,69.178178,"b","",[],"",""],[41.339877,69.168841,"b","",[],"",""],[41.342053,69.173452,"b","",[],"",""],[41.290528,69.224402,"b","",[],"",""],[39.661711,66.909362,"b","",[],"",""],[39.661702,66.909601,"b","",[],"",""],[41.287593,69.226805,"b","",[],"",""],[41.289179,69.225948,"b","",[],"",""],[41.29268,69.273681,"b","",[],"",""],[41.361729,69.179371,"b","",[],"",""],[41.32774,69.187295,"b","",[],"",""],[41.306934,69.215536,"b","",[],"",""],[41.326785,69.302791,"b","",[],"",""],[41.353333,69.222271,"b","",[],"",""],[42.425717,59.674108,"r","",[],"",""],[41.274336,69.26077,"r","",[],"","24/7"],[41.269872,69.321422,"b","",[],"",""],[41.49082,69.806974,"b","",[],"",""],[41.490404,69.80832,"b","",[],"",""],[41.30727,69.306849,"b","",[],"",""],[39.778379,64.395162,"r","",[],"",""],[39.609756,66.28088,"b","Контейнер дом № 9",[],"",""],[39.61152,66.293841,"b","Контейнер дом № 11",[],"",""],[41.28574,69.356386,"b","",[],"",""],[41.282246,69.352368,"b","",[],"",""],[41.251906,69.326163,"b","",[],"",""],[41.217059,69.201593,"b","",[],"",""],[41.221113,69.202237,"b","",[],"",""],[41.221995,69.204504,"b","",[],"",""],[41.229056,69.210104,"b","",[],"",""],[41.338152,69.214574,"b","",[],"",""],[39.63464,66.915919,"b","",[],"",""],[39.988244,64.29477,"b","",[],"",""],[41.348609,69.245938,"b","",[],"",""],[41.496981,69.607859,"b","",[],"",""],[42.15067,63.576458,"b","",[],"",""],[40.879429,63.388398,"b","",[],"",""]];
+
+const $ = id => document.getElementById(id);
+function el(tag, text, cls){ const n=document.createElement(tag); if(text!=null) n.textContent=text; if(cls) n.className=cls; return n; }
+function link(text, href){ const a=el("a",text); a.href=href; a.target="_blank"; a.rel="noopener"; return a; }
+function load(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch(e){ return fallback; } }
+function store(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){ status("Brauzer saqlashga ruxsat bermadi. Sahifa yopilsa, maʼlumot o‘chadi."); } }
+const status = t => $("status").textContent = t || "";
+
+const MATERIALS = {plastic:"plastik",plastic_bottles:"plastik shisha",plastic_packaging:"plastik qadoq",paper:"qog‘oz",cardboard:"karton",
+  glass:"shisha",glass_bottles:"shisha butilka",cans:"banka",scrap_metal:"metall",batteries:"batareya",car_batteries:"avto akkumulyator",
+  clothes:"kiyim",waste:"chiqindi"};
+
+let ref = {lat:41.3111, lon:69.2797, label:"Toshkent markazi"};
+let filter = "recycle";
+let mine = load("tx-mine", []);
+if(!Array.isArray(mine)) mine = [];
+let adding = false;
+
+/* Xarita */
+let map = null, pointLayer = null, hereMarker = null;
+if (window.L) {
+  map = L.map("map",{preferCanvas:true, zoomControl:false}).setView([ref.lat,ref.lon], 12);
+  L.control.zoom({position:"topright"}).addTo(map);
+  // Fayldan ochilganda brauzer Referer yubormaydi va OSM xarita serveri rad etadi, shuning uchun fon so'ralmaydi.
+  if(location.protocol!=="file:" && location.protocol!=="content:"){
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
+      attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  } else {
+    $("fileNote").hidden=false;
+  }
+  pointLayer = L.layerGroup().addTo(map);
+  map.on("click", e => adding ? openAddForm(e.latlng) : setRef(e.latlng.lat, e.latlng.lng, "Xaritada tanlangan joy"));
+} else {
+  status("Xarita yuklanmadi. Internetni tekshirib, sahifani yangilang. Ro‘yxat ishlayveradi.");
+}
+
+function allPoints(){
+  return OSM.map(p => ({lat:p[0],lon:p[1],type:p[2],name:p[3],mat:p[4],addr:p[5],hours:p[6]}))
+    .concat(mine.map(m => ({...m, type:"u"})));
+}
+const isPlastic = p => (p.mat||[]).some(m => m.startsWith("plastic"));
+const FILTERS = {
+  recycle:["Qabul punktlari", p => p.type!=="b"],
+  plastic:["Plastik", p => isPlastic(p)],
+  bins:["Konteynerlar", p => p.type==="b"],
+  all:["Hammasi", () => true]
+};
+function distance(a,b){
+  const R=6371000, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLon=(b.lon-a.lon)*r;
+  const h=Math.sin(dLat/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+const fmt = m => m<1000 ? Math.round(m/10)*10+" m" : (m/1000).toFixed(m<10000?1:0)+" km";
+const titleOf = p => p.name || (p.type==="b" ? "Chiqindi konteyneri" : "Qabul punkti (nomi ko‘rsatilmagan)");
+const matText = p => (p.mat||[]).length ? "Qabul qiladi: "+p.mat.map(m=>MATERIALS[m]||m).join(", ")
+  : (p.type==="b" ? "Aralash chiqindi uchun bo‘lishi mumkin" : "Qaysi material olinishi ko‘rsatilmagan, borishdan oldin so‘rang");
+const routeUrl = p => "https://yandex.uz/maps/?rtext="+ref.lat+","+ref.lon+"~"+p.lat+","+p.lon+"&rtt=pd";
+const color = p => p.type==="u" ? "#7a3fc0" : p.type==="r" ? "#0b7a53" : "#b86e00";
+
+const markers = new Map();
+function popupFor(p){
+  const d=el("div",null,"popup");
+  d.append(el("strong",titleOf(p)), el("div",matText(p)));
+  if(p.hours) d.append(el("div","Ish vaqti: "+p.hours));
+  d.append(link("Yo‘l ko‘rsatish", routeUrl(p)));
+  return d;
+}
+
+function render(){
+  const [label, test] = FILTERS[filter];
+  const pts = allPoints().filter(test).map(p => ({...p, d:distance(ref,p)})).sort((a,b)=>a.d-b.d);
+  if(pointLayer){
+    pointLayer.clearLayers(); markers.clear();
+    pts.forEach((p,i) => {
+      const m=L.circleMarker([p.lat,p.lon],{radius:p.type==="b"?6:8,color:"#fff",weight:2,fillColor:color(p),fillOpacity:1,bubblingMouseEvents:false});
+      m.bindPopup(() => popupFor(p)); m.addTo(pointLayer); markers.set(i,m);
+    });
+    if(hereMarker) hereMarker.remove();
+    hereMarker = L.circleMarker([ref.lat,ref.lon],{radius:11,color:"#c81e3a",weight:4,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(map);
+  }
+  $("listTitle").textContent = ref.label+" yaqinida";
+  $("filterNote").textContent = label+": bazada "+pts.length+" ta yozuv. Masofa to‘g‘ri chiziq bo‘yicha."
+    + (pts.length && pts[0].d>3000 ? " Eng yaqini ham uzoqda: atrofdagi punktlar bazada yo‘q bo‘lishi mumkin." : "");
+  const list=$("list"); list.replaceChildren();
+  if(!pts.length) list.append(el("li","Bu turdagi punkt bazada yo‘q. Bilsangiz, o‘zingiz qo‘shing.","note"));
+  pts.slice(0,8).forEach((p,i) => {
+    const li=el("li"), name=el("button",titleOf(p),"name");
+    name.type="button";
+    name.onclick = () => { if(!map) return; map.setView([p.lat,p.lon],17); markers.get(i)?.openPopup(); if(innerWidth<761) $("map").scrollIntoView({behavior:"smooth",block:"center"}); };
+    const acts=el("div",null,"acts"); acts.append(link("Yo‘l ko‘rsatish", routeUrl(p)));
+    if(p.type==="u"){ const del=el("button","O‘chirish"); del.type="button"; del.onclick=()=>{mine=mine.filter(m=>m.id!==p.id); store("tx-mine",mine); render();}; acts.append(del); }
+    const meta=el("div",null,"meta");
+    meta.textContent=[matText(p), p.addr, p.hours && "Ish vaqti: "+p.hours, p.type==="u" && "Siz qo‘shgan, tekshirilmagan"].filter(Boolean).join(". ");
+    li.append(el("span",null,"dot "+(p.type==="b"?"":p.type)), name, el("span",fmt(p.d),"dist"), meta, acts);
+    list.append(li);
+  });
+  const what = filter==="bins" ? "chiqindi konteyneri" : filter==="plastic" ? "plastik qabul qilish punkti" : "chiqindi qabul qilish punkti";
+  $("yandexSearch").href = "https://yandex.uz/maps/?ll="+ref.lon+","+ref.lat+"&z=14&text="+encodeURIComponent(what);
+  $("official").href = "https://tozapoytaxt.uz/?x="+ref.lon.toFixed(5)+"&y="+ref.lat.toFixed(5)+"&z=16&r=0&l=111";
+}
+
+function setRef(lat, lon, label, zoom){
+  ref={lat,lon,label};
+  render();
+  if(map) map.setView([lat,lon], zoom || Math.max(map.getZoom(),15));
+}
+
+Object.entries(FILTERS).forEach(([key,[label]]) => {
+  const b=el("button",label); b.type="button"; b.setAttribute("aria-pressed", key===filter);
+  b.onclick=()=>{ filter=key; [...$("filters").children].forEach(c=>c.setAttribute("aria-pressed", c===b)); render(); };
+  $("filters").append(b);
+});
+
+/* Ko'cha bo'yicha qidiruv: faqat tugma bosilganda (Nominatim qoidasi) */
+let lastSearch=0, busy=false; const cache=new Map();
+/* Zaxira qidiruv: imlo xatosiga chidamliroq (Photon). "ko'chasi" kabi so'zlar olib tashlanadi. */
+async function fuzzySearch(q){
+  const core=q.replace(/(^|\s)(ko[‘’ʻʼ'`]?chasi|kochasi|ko[‘’ʻʼ'`]?cha|улица|ул\.)(?=\s|$)/gi," ").trim() || q;
+  const r=await fetch("https://photon.komoot.io/api/?limit=15&lat=41.31&lon=69.28&bbox=55.9,37.1,73.2,45.6&q="+encodeURIComponent(core), {signal:AbortSignal.timeout(12000)});
+  if(!r.ok) throw new Error(r.status);
+  const seen=new Set(), out=[];
+  for(const f of (await r.json()).features){
+    const p=f.properties; if(p.countrycode!=="UZ") continue;
+    const label=[p.name||p.street, p.district, p.city||p.county, p.state].filter((v,i,a)=>v && a.indexOf(v)===i).join(", ");
+    if(!label || seen.has(label)) continue;
+    seen.add(label); out.push({name:p.name||p.street, display_name:label, lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0], fuzzy:true, street:p.osm_key==="highway"});
+  }
+  const near=m=>distance({lat:41.31,lon:69.28},m)<20000;
+  return out.sort((a,b)=>near(b)-near(a) || b.street-a.street).slice(0,6);
+}
+$("searchForm").onsubmit = async e => {
+  e.preventDefault();
+  const q=$("q").value.trim(), box=$("matches");
+  if(q.length<3){ status("Kamida 3 ta harf yozing."); return; }
+  if(busy) return;
+  busy=true; box.replaceChildren(); status("Qidirilmoqda…");
+  try{
+    let res=cache.get(q.toLowerCase());
+    if(!res){
+      const wait=1100-(Date.now()-lastSearch); if(wait>0) await new Promise(r=>setTimeout(r,wait));
+      lastSearch=Date.now();
+      const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=uz&accept-language=uz&viewbox=69.10,41.45,69.45,41.15&q="+encodeURIComponent(q);
+      const r=await fetch(url,{signal:AbortSignal.timeout(12000)}); if(!r.ok) throw new Error(r.status);
+      res=await r.json();
+      if(!res.length) res=await fuzzySearch(q);
+      cache.set(q.toLowerCase(),res);
+    }
+    if(!res.length){ status("Topilmadi. Nomni boshqacha yozing (masalan, eski yoki ruscha nomi) yoki xaritada joyni bosing."); return; }
+    const choose = m => { box.replaceChildren(); status("Topildi: "+m.display_name); setRef(+m.lat, +m.lon, m.name || q, 16); };
+    if(res.length===1 && !res[0].fuzzy) return choose(res[0]);
+    status(res[0].fuzzy ? "Aynan shu nom topilmadi. O‘xshashlaridan keraklisini tanlang:" : "Bir nechta joy topildi. Keraklisini tanlang:");
+    res.forEach(m => { const li=el("li"), b=el("button",m.display_name); b.type="button"; b.onclick=()=>choose(m); li.append(b); box.append(li); });
+  }catch(err){
+    status("Qidiruv ishlamadi. Internetni tekshirib qayta urinib ko‘ring yoki xaritada joyni bosing.");
+  }finally{ busy=false; }
+};
+
+$("locate").onclick = () => {
+  if(!navigator.geolocation) return status("Bu brauzer joylashuvni aniqlay olmaydi. Ko‘cha nomini yozing.");
+  status("Joylashuv aniqlanmoqda…");
+  navigator.geolocation.getCurrentPosition(
+    p => { status(""); setRef(p.coords.latitude, p.coords.longitude, "Sizning joylashuvingiz", 16); },
+    () => status("Joylashuvga ruxsat berilmadi. Ko‘cha nomini yozing yoki xaritada bosing."),
+    {timeout:10000});
+};
+
+/* Foydalanuvchi punkti */
+function setAdding(on){ adding=on; $("banner").hidden=!on; }
+$("addPoint").onclick = () => { if(!map) return status("Punkt qo‘shish uchun xarita kerak."); setAdding(true); if(innerWidth<761) $("map").scrollIntoView({behavior:"smooth",block:"center"}); };
+$("cancelAdd").onclick = () => setAdding(false);
+function openAddForm(ll){
+  setAdding(false);
+  const wrap=el("div",null,"popup"), form=el("form"), name=el("input");
+  name.type="text"; name.placeholder="Punkt nomi"; name.required=true; name.maxLength=60;
+  form.append(el("strong","Yangi punkt"), name);
+  const boxes=["plastic","paper","glass","scrap_metal","batteries"].map(k => {
+    const l=el("label"), c=el("input"); c.type="checkbox"; c.value=k; l.append(c, " "+MATERIALS[k]); form.append(l); return c;
+  });
+  const save=el("button","Punktni saqlash","btn solid"); save.type="submit";
+  form.append(save, el("small","Faqat shu qurilmada ko‘rinadi."));
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    if(!name.value.trim()) return;
+    mine.push({id:Date.now(), lat:ll.lat, lon:ll.lng, name:name.value.trim(), mat:boxes.filter(c=>c.checked).map(c=>c.value)});
+    store("tx-mine",mine); map.closePopup();
+    $("filters").children[0].click();
+    status("Punkt saqlandi.");
+  };
+  wrap.append(form);
+  L.popup().setLatLng(ll).setContent(wrap).openOn(map);
+}
+
+/* Bo'limlar */
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll(".view").forEach(v => v.hidden = v.id!==b.dataset.view);
+});
+
+/* Olib ketish kunlari */
+const DAY_NAMES=["Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"];
+const ICS=["SU","MO","TU","WE","TH","FR","SA"];
+let plan=load("tx-plan",null);
+if(!plan || !Array.isArray(plan.days)) plan=null;
+const chosen=new Set(plan?plan.days:[]);
+$("time").value = plan?.time || "07:00";
+[1,2,3,4,5,6,0].forEach(d => {
+  const b=el("button",DAY_NAMES[d]); b.type="button"; b.setAttribute("aria-pressed",chosen.has(d));
+  b.onclick=()=>{ chosen.has(d)?chosen.delete(d):chosen.add(d); b.setAttribute("aria-pressed",chosen.has(d)); };
+  $("days").append(b);
+});
+function nextPickup(){
+  const [h,m]=plan.time.split(":").map(Number), now=new Date();
+  for(let i=0;i<=7;i++){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,h,m);
+    if(plan.days.includes(d.getDay()) && d>now) return {date:d,inDays:i};
+  }
+}
+function downloadIcs(){
+  const n=nextPickup().date, z=x=>String(x).padStart(2,"0");
+  const stamp=d=>d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+"00";
+  const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//TozaXarita//UZ","BEGIN:VEVENT","UID:"+Date.now()+"@tozaxarita",
+    "DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z","DTSTART:"+stamp(n),"DURATION:PT30M",
+    "RRULE:FREQ=WEEKLY;BYDAY="+plan.days.map(d=>ICS[d]).join(","),"SUMMARY:Chiqindi mashinasi keladi",
+    "BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Chiqindini olib chiqing","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=el("a"); a.href=URL.createObjectURL(new Blob([body],{type:"text/calendar"})); a.download="chiqindi-eslatma.ics"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function renderNext(){
+  const box=$("next"); box.replaceChildren();
+  if(!plan || !plan.days.length) return;
+  const n=nextPickup(), card=el("div",null,"next");
+  card.append(el("span","Siz kiritgan jadval bo‘yicha keyingi safar"),
+    el("b",(n.inDays===0?"Bugun":n.inDays===1?"Ertaga":DAY_NAMES[n.date.getDay()])+", "+plan.time),
+    el("span",n.date.toLocaleDateString("ru-RU")));
+  const cal=el("button","Telefon taqvimiga eslatma yuklab olish","btn block"); cal.type="button"; cal.onclick=downloadIcs;
+  box.append(card, cal);
+}
+$("saveDays").onclick = () => {
+  if(!chosen.size || !$("time").value){ $("next").replaceChildren(el("p","Kamida bitta kun va vaqtni tanlang.")); return; }
+  plan={days:[...chosen], time:$("time").value}; store("tx-plan",plan); renderNext();
+};
+
+/* Saralash qo'llanmasi */
+const GUIDE=[
+ ["PET ichimlik shishasi","Plastik","Bo‘shating, chayib quriting va ezing."],
+ ["Plastik yog‘ idishi","Plastik","Yog‘ini to‘liq oqizing. Yog‘li idishni olishlarini oldindan so‘rang."],
+ ["Shampun idishi","Plastik","Bo‘shatib, chayib quriting."],
+ ["Polietilen paket","Plastik","Faqat toza va quruqini yig‘ing. Hamma joy ham olmaydi."],
+ ["Karton quti","Qog‘oz va karton","Yoyib tekislang. Quruq va toza bo‘lsin."],
+ ["Gazeta va daftar","Qog‘oz va karton","Quruq saqlang, plastik muqovani ajrating."],
+ ["Yog‘li pitsa qutisi","Odatda aralash chiqindi","Yog‘ tekkan qismi yaramaydi. Toza qismini ajratib qog‘ozga qo‘shing."],
+ ["Shisha butilka","Shisha","Chayib quriting, qopqog‘ini ajrating."],
+ ["Shisha banka","Shisha","Ovqat qoldig‘ini yuvib tashlang."],
+ ["Singan idish yoki oyna","Odatda aralash chiqindi","Shisha idishlarga qo‘shmang. Qalin qog‘ozga o‘rab, ustiga yozib qo‘ying."],
+ ["Alyuminiy banka","Metall","Bo‘shatib, chayqab eziting."],
+ ["Batareya","Alohida topshiriladi (xavfli)","Oddiy chiqindiga tashlamang. Quruq idishda alohida yig‘ing."],
+ ["Eski telefon","Alohida topshiriladi (xavfli)","Maʼlumotni o‘chiring. Shishgan akkumulyatorni ezmang va teshmang."],
+ ["Simobli lampa","Alohida topshiriladi (xavfli)","Sindirmang, o‘rab alohida saqlang."]
+];
+const norm=s=>s.toLowerCase().replace(/[‘’ʻʼ'`]/g,"");
+function renderGuide(){
+  const found=GUIDE.filter(g=>norm(g[0]).includes(norm($("itemQ").value.trim())));
+  $("items").replaceChildren(...found.map(g=>{ const b=el("button",g[0]); b.type="button"; b.onclick=()=>{ const a=el("div",null,"answer"); a.append(el("strong",g[0]+": "+g[1]), el("p",g[2])); $("answer").replaceChildren(a); }; return b; }));
+  if(!found.length) $("items").append(el("p","Bu buyum ro‘yxatda yo‘q.","note"));
+}
+$("itemQ").oninput=renderGuide;
+
+$("source").textContent="Punktlar: OpenStreetMap, "+SNAPSHOT+" holati (ODbL). Maʼlumot to‘liq emas va joyida tekshirilmagan. Ko‘cha qidiruvi: Nominatim va Photon.";
+renderGuide(); renderNext(); render();
+</script>
+</body>
+</html>
